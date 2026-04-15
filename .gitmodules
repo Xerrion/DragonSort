@@ -12,4 +12,4 @@
 	url = https://github.com/wowace-clone/LibSharedMedia-3.0.git
 [submodule "DragonSort_Options/Libs/DragonWidgets"]
 	path = DragonSort_Options/Libs/DragonWidgets
-	url = https://github.com/Xerrion/DragonWidgets
+	url = https://github.com/Xerrion/DragonWidgets.git
