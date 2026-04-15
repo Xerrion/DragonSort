@@ -20,7 +20,7 @@ read_globals = {
     -- Lua
     "table", "string", "math", "pairs", "ipairs", "type", "tostring", "tonumber",
     "select", "unpack", "wipe", "strsplit", "strmatch", "strtrim", "format", "pcall",
-    "coroutine",
+    "coroutine", "bit",
 
     -- WoW API - General
     "CreateFrame", "GetTime", "UIParent", "_G",
@@ -53,10 +53,12 @@ files["DragonSort/"] = {
 
         -- WoW API - Container / Bags
         "C_Container", "ClearCursor", "CursorHasItem", "GetCursorInfo",
+        "GetContainerNumFreeSlots",
         "SplitContainerItem",
 
         -- WoW API - Item
         "C_Item", "GetItemInfo", "GetItemInfoInstant",
+        "GetItemFamily",
         "ItemLocation",
 
         -- WoW API - UI

@@ -22,6 +22,11 @@ local ipairs = ipairs
 local tonumber = tonumber
 local select = select
 
+-- Specialty bag compatibility API (with global fallbacks for TBC Anniversary)
+local _GetContainerNumFreeSlots = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
+-- GetItemFamily is available as a global on all supported versions
+local _GetItemFamily = GetItemFamily
+
 -- Version detection
 local IS_RETAIL = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 
@@ -174,6 +179,28 @@ function BagUtils.IsBagSortable(bagID, db)
 end
 
 -------------------------------------------------------------------------------
+-- Specialty Bag Compatibility
+-------------------------------------------------------------------------------
+
+--- Return the bag family bitfield for a bag (0 = normal bag, accepts all items).
+--- @param bagID number Bag container ID
+--- @return number bagFamily Bitfield of accepted item families
+function BagUtils.GetBagFamily(bagID)
+    if not _GetContainerNumFreeSlots then return 0 end
+    local _, bagFamily = _GetContainerNumFreeSlots(bagID)
+    return bagFamily or 0
+end
+
+--- Return the item family bitfield for an item (0 = fits in any bag).
+--- Returns 0 for nil itemID or uncached items (assume compatible).
+--- @param itemID number|nil Item ID
+--- @return number itemFamily Bitfield of required bag families
+function BagUtils.GetItemFamily(itemID)
+    if not itemID then return 0 end
+    return _GetItemFamily(itemID) or 0
+end
+
+-------------------------------------------------------------------------------
 -- Sort Key Construction
 -------------------------------------------------------------------------------
 
@@ -250,6 +277,7 @@ function BagUtils.SnapshotBags(bagIDs, db)
     for _, bagID in ipairs(bagIDs) do
         if BagUtils.IsBagSortable(bagID, db) then
             local numSlots = C_Container.GetContainerNumSlots(bagID)
+            local bagFamily = BagUtils.GetBagFamily(bagID)
             if numSlots and numSlots > 0 then
                 for slot = 1, numSlots do
                     local info = C_Container.GetContainerItemInfo(bagID, slot)
@@ -266,6 +294,8 @@ function BagUtils.SnapshotBags(bagIDs, db)
                             maxStack = 1,
                             sortKey = SORT_KEY_EMPTY,
                             isEmpty = true,
+                            bagFamily = bagFamily,
+                            itemFamily = 0,
                         }
                     else
                         -- Occupied slot
@@ -283,6 +313,8 @@ function BagUtils.SnapshotBags(bagIDs, db)
                             maxStack = maxStack,
                             sortKey = BagUtils.BuildSortKey(itemID, itemLink, db),
                             isEmpty = false,
+                            bagFamily = bagFamily,
+                            itemFamily = BagUtils.GetItemFamily(itemID),
                         }
                     end
                 end
