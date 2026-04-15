@@ -4,9 +4,14 @@
 # Windows
 nul
 
-# Libs - track only embeds.xml and submodule directories
-DragonSort/Libs/
+# Ignore untracked content inside Libs, but allow tracked submodules and embeds.xml
+DragonSort/Libs/*
+!DragonSort/Libs/Ace3
+!DragonSort/Libs/LibDataBroker-1.1
+!DragonSort/Libs/LibDBIcon-1.0
+!DragonSort/Libs/LibSharedMedia-3.0
 !DragonSort/Libs/embeds.xml
 
-DragonSort_Options/Libs/
+DragonSort_Options/Libs/*
+!DragonSort_Options/Libs/DragonWidgets
 !DragonSort_Options/Libs/embeds.xml
