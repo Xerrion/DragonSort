@@ -15,6 +15,7 @@ local Algorithms = ns.Algorithms
 
 local table_sort = table.sort
 local table_insert = table.insert
+local bit_band = bit.band
 local ipairs = ipairs
 
 -------------------------------------------------------------------------------
@@ -33,6 +34,32 @@ function Algorithms.DefaultCompare(a, b)
 
     -- Compare by sortKey (lexicographic)
     return a.sortKey < b.sortKey
+end
+
+-------------------------------------------------------------------------------
+-- Specialty Bag Compatibility
+-------------------------------------------------------------------------------
+
+--- Check whether two slot descriptors can be swapped across bags.
+--- Same-bag swaps are always allowed. Cross-bag swaps require that each item
+--- is compatible with the other slot's bag family.
+--- @param slotA table Slot descriptor (must have bagID, bagFamily, itemFamily)
+--- @param slotB table Slot descriptor (must have bagID, bagFamily, itemFamily)
+--- @return boolean True if the swap is allowed
+local function IsSwapCompatible(slotA, slotB)
+    if slotA.bagID == slotB.bagID then return true end
+
+    -- Can slotA's item go into slotB's bag?
+    local canAGoToB = (slotB.bagFamily == 0)
+        or (slotA.itemFamily == 0)
+        or (bit_band(slotB.bagFamily, slotA.itemFamily) > 0)
+    if not canAGoToB then return false end
+
+    -- Can slotB's item go into slotA's bag?
+    local canBGoToA = (slotA.bagFamily == 0)
+        or (slotB.itemFamily == 0)
+        or (bit_band(slotA.bagFamily, slotB.itemFamily) > 0)
+    return canBGoToA
 end
 
 -------------------------------------------------------------------------------
@@ -71,15 +98,39 @@ local function BuildMoveQueue(current, target)
                 pos = posMap[pos]
             end
 
-            -- Emit swaps: swap cycle[1] with each subsequent element
-            -- This resolves the cycle in (#cycle - 1) swaps
+            -- Pre-check: simulate all swaps in this cycle to verify compatibility at each step
+            local isCycleCompatible = true
+            local simCurrent = {}
+            for idx = 1, #current do
+                simCurrent[idx] = current[idx]
+            end
             for k = 2, #cycle do
-                table_insert(moveQueue, {
-                    from = { bagID = current[cycle[1]].bagID, slot = current[cycle[1]].slot },
-                    to = { bagID = current[cycle[k]].bagID, slot = current[cycle[k]].slot },
-                })
-                -- Update current so the pivot tracks its new physical position
-                current[cycle[1]], current[cycle[k]] = current[cycle[k]], current[cycle[1]]
+                if not IsSwapCompatible(simCurrent[cycle[1]], simCurrent[cycle[k]]) then
+                    isCycleCompatible = false
+                    break
+                end
+                simCurrent[cycle[1]], simCurrent[cycle[k]] = simCurrent[cycle[k]], simCurrent[cycle[1]]
+            end
+
+            if not isCycleCompatible then
+                ns.DebugPrint("Skipping cycle due to specialty bag incompatibility.")
+            else
+                -- Reset simCurrent from the unmodified current (still original order for this cycle)
+                for idx = 1, #current do
+                    simCurrent[idx] = current[idx]
+                end
+                -- Emit moves using simCurrent for stable reads; sync current for future cycle tracing
+                for k = 2, #cycle do
+                    local pivotSlot  = simCurrent[cycle[1]]
+                    local targetSlot = simCurrent[cycle[k]]
+                    table_insert(moveQueue, {
+                        from = { bagID = pivotSlot.bagID,  slot = pivotSlot.slot  },
+                        to   = { bagID = targetSlot.bagID, slot = targetSlot.slot },
+                    })
+                    -- Update both arrays: simCurrent tracks reads; current tracks posMap consistency
+                    simCurrent[cycle[1]], simCurrent[cycle[k]] = simCurrent[cycle[k]], simCurrent[cycle[1]]
+                    current[cycle[1]], current[cycle[k]] = current[cycle[k]], current[cycle[1]]
+                end
             end
         end
     end
@@ -151,14 +202,17 @@ function Algorithms.SelectionSort(slots, compare)
         end
 
         if minIdx ~= i then
-            -- Emit the swap using the physical bag positions
-            table_insert(moveQueue, {
-                from = { bagID = copy[i].bagID, slot = copy[i].slot },
-                to = { bagID = copy[minIdx].bagID, slot = copy[minIdx].slot },
-            })
+            -- Skip cross-bag swaps where either item is incompatible with the destination bag
+            if IsSwapCompatible(copy[i], copy[minIdx]) then
+                -- Emit the swap using the physical bag positions
+                table_insert(moveQueue, {
+                    from = { bagID = copy[i].bagID, slot = copy[i].slot },
+                    to = { bagID = copy[minIdx].bagID, slot = copy[minIdx].slot },
+                })
 
-            -- Swap in our working copy
-            copy[i], copy[minIdx] = copy[minIdx], copy[i]
+                -- Swap in our working copy
+                copy[i], copy[minIdx] = copy[minIdx], copy[i]
+            end
         end
     end
 
@@ -201,13 +255,16 @@ function Algorithms.InsertionSort(slots, compare)
             -- and everything from j..i-1 shifts right by one.
             -- We emit these as individual swaps from position i backwards.
             for k = i, j + 1, -1 do
-                table_insert(moveQueue, {
-                    from = { bagID = copy[k].bagID, slot = copy[k].slot },
-                    to = { bagID = copy[k - 1].bagID, slot = copy[k - 1].slot },
-                })
-
-                -- Swap in working copy to track physical positions
-                copy[k], copy[k - 1] = copy[k - 1], copy[k]
+                if IsSwapCompatible(copy[k], copy[k - 1]) then
+                    table_insert(moveQueue, {
+                        from = { bagID = copy[k].bagID, slot = copy[k].slot },
+                        to = { bagID = copy[k - 1].bagID, slot = copy[k - 1].slot },
+                    })
+                    copy[k], copy[k - 1] = copy[k - 1], copy[k]
+                else
+                    ns.DebugPrint("Skipping insertion chain due to specialty bag incompatibility.")
+                    break
+                end
             end
         end
     end
@@ -246,14 +303,17 @@ function Algorithms.ShellSort(slots, compare)
 
                 -- Insertion sort with gap stride
                 while j > gap and compare(key, copy[j - gap]) do
-                    -- Emit swap for each displacement
-                    table_insert(moveQueue, {
-                        from = { bagID = copy[j].bagID, slot = copy[j].slot },
-                        to = { bagID = copy[j - gap].bagID, slot = copy[j - gap].slot },
-                    })
-
-                    copy[j], copy[j - gap] = copy[j - gap], copy[j]
-                    j = j - gap
+                    if IsSwapCompatible(copy[j], copy[j - gap]) then
+                        table_insert(moveQueue, {
+                            from = { bagID = copy[j].bagID, slot = copy[j].slot },
+                            to = { bagID = copy[j - gap].bagID, slot = copy[j - gap].slot },
+                        })
+                        copy[j], copy[j - gap] = copy[j - gap], copy[j]
+                        j = j - gap
+                    else
+                        ns.DebugPrint("Skipping insertion chain due to specialty bag incompatibility.")
+                        break
+                    end
                 end
             end
         end
