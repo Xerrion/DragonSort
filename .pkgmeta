@@ -1,0 +1,23 @@
+package-as: DragonSort
+enable-toc-creation: yes
+manual-changelog: .release/CHANGELOG.md
+
+move-folders:
+  DragonSort/DragonSort: DragonSort
+  DragonSort/DragonSort_Options: DragonSort_Options
+
+externals:
+  DragonSort/Libs/Ace3: https://repos.wowace.com/wow/ace3/trunk
+  DragonSort/Libs/LibDataBroker-1.1: https://github.com/tekkub/libdatabroker-1-1
+  DragonSort/Libs/LibDBIcon-1.0: https://repos.wowace.com/wow/libdbicon-1-0/trunk/LibDBIcon-1.0
+  DragonSort/Libs/LibSharedMedia-3.0: https://repos.wowace.com/wow/libsharedmedia-3-0/trunk/LibSharedMedia-3.0
+  DragonSort_Options/Libs/DragonWidgets: https://github.com/Xerrion/DragonWidgets
+
+ignore:
+  - ".git*"
+  - .luacheckrc
+  - .release
+  - "*.md"
+  - release-please-config.json
+  - .release-please-manifest.json
+  - "*spec/"

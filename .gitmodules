@@ -1,0 +1,15 @@
+[submodule "DragonSort/Libs/Ace3"]
+	path = DragonSort/Libs/Ace3
+	url = https://github.com/WoWUIDev/Ace3.git
+[submodule "DragonSort/Libs/LibDataBroker-1.1"]
+	path = DragonSort/Libs/LibDataBroker-1.1
+	url = https://github.com/tekkub/libdatabroker-1-1.git
+[submodule "DragonSort/Libs/LibDBIcon-1.0"]
+	path = DragonSort/Libs/LibDBIcon-1.0
+	url = https://github.com/kaldown/LibDBIcon-1.0.git
+[submodule "DragonSort/Libs/LibSharedMedia-3.0"]
+	path = DragonSort/Libs/LibSharedMedia-3.0
+	url = https://github.com/wowace-clone/LibSharedMedia-3.0.git
+[submodule "DragonSort_Options/Libs/DragonWidgets"]
+	path = DragonSort_Options/Libs/DragonWidgets
+	url = https://github.com/Xerrion/DragonWidgets

@@ -1,0 +1,12 @@
+.env
+.release/
+
+# Windows
+nul
+
+# Libs - track only embeds.xml and submodule directories
+DragonSort/Libs/
+!DragonSort/Libs/embeds.xml
+
+DragonSort_Options/Libs/
+!DragonSort_Options/Libs/embeds.xml
